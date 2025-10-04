@@ -1,0 +1,1725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Indian Ocean Data Globe with AI Assistant</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/FXAAShader.min.js"></script>
+    <style>
+        :root {
+            --primary: #2bd4ff;
+            --secondary: #7b61ff;
+            --dark-blue: #0a1128;
+            --navy: #1a237e;
+            --light-blue: #64b5f6;
+            --text-light: #e3f2fd;
+            --text-muted: #90a4ae;
+            --glass-bg: rgba(10, 17, 40, 0.7);
+            --glass-border: rgba(43, 212, 255, 0.2);
+            --shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            --success: #4caf50;
+            --warning: #ff9800;
+            --error: #f44336;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+        }
+
+        body {
+            background: radial-gradient(circle at center, var(--navy) 0%, var(--dark-blue) 100%);
+            color: var(--text-light);
+            overflow: hidden;
+            height: 100vh;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+            position: relative;
+        }
+
+        /* Control Panel */
+        .control-panel {
+            width: 320px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            border-right: 1px solid var(--glass-border);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            z-index: 10;
+            box-shadow: var(--shadow);
+            overflow-y: auto;
+        }
+
+        .panel-header {
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--glass-border);
+        }
+
+        .panel-header h1 {
+            font-size: 20px;
+            font-weight: 600;
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 4px;
+        }
+
+        .panel-header p {
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+
+        .control-section {
+            margin-bottom: 24px;
+        }
+
+        .section-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+        }
+
+        .section-title svg {
+            margin-right: 8px;
+        }
+
+        .toggle-group {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .toggle-btn {
+            flex: 1;
+            background: rgba(43, 212, 255, 0.1);
+            border: 1px solid var(--glass-border);
+            color: var(--text-light);
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s ease;
+        }
+
+        .toggle-btn:hover {
+            background: rgba(43, 212, 255, 0.2);
+        }
+
+        .toggle-btn.active {
+            background: rgba(43, 212, 255, 0.3);
+            border-color: var(--primary);
+        }
+
+        .slider-container {
+            margin-bottom: 16px;
+        }
+
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            font-size: 13px;
+        }
+
+        .slider {
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--primary);
+            cursor: pointer;
+        }
+
+        .float-list {
+            max-height: 300px;
+            overflow-y: auto;
+            border-radius: 6px;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 8px;
+        }
+
+        .float-item {
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 6px;
+            background: rgba(255, 255, 255, 0.05);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .float-item:hover {
+            background: rgba(43, 212, 255, 0.1);
+        }
+
+        .float-item.active {
+            background: rgba(43, 212, 255, 0.2);
+            border-left: 3px solid var(--primary);
+        }
+
+        .float-id {
+            font-weight: 600;
+            font-size: 13px;
+        }
+
+        .float-location {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .float-time {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .btn {
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 13px;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(43, 212, 255, 0.3);
+        }
+
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--glass-border);
+            color: var(--text-light);
+        }
+
+        .btn-outline:hover {
+            background: rgba(43, 212, 255, 0.1);
+            transform: none;
+            box-shadow: none;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        /* 3D Canvas */
+        .canvas-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #globeCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* Float Detail Card */
+        .float-card {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 300px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            padding: 16px;
+            box-shadow: var(--shadow);
+            z-index: 10;
+            transform: translateX(0);
+            transition: transform 0.3s ease;
+        }
+
+        .float-card.hidden {
+            transform: translateX(350px);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--glass-border);
+        }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 18px;
+            cursor: pointer;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+        }
+
+        .close-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-light);
+        }
+
+        .card-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+
+        .card-label {
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+
+        .card-value {
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        /* Chatbot */
+        .chatbot-container {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 350px;
+            height: 450px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transform: translateY(0);
+            transition: transform 0.3s ease;
+        }
+
+        .chatbot-container.collapsed {
+            height: 50px;
+        }
+
+        .chatbot-header {
+            padding: 12px 16px;
+            background: rgba(43, 212, 255, 0.1);
+            border-bottom: 1px solid var(--glass-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        .chatbot-title {
+            font-size: 14px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .chatbot-title svg {
+            color: var(--primary);
+        }
+
+        .chatbot-controls {
+            display: flex;
+            gap: 8px;
+        }
+
+        .chatbot-controls button {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+        }
+
+        .chatbot-controls button:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-light);
+        }
+
+        .chatbot-messages {
+            flex: 1;
+            padding: 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .message {
+            max-width: 85%;
+            padding: 10px 14px;
+            border-radius: 12px;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background: rgba(43, 212, 255, 0.2);
+            border-bottom-right-radius: 4px;
+        }
+
+        .message.bot {
+            align-self: flex-start;
+            background: rgba(123, 97, 255, 0.2);
+            border-bottom-left-radius: 4px;
+        }
+
+        .message.system {
+            align-self: center;
+            background: rgba(255, 255, 255, 0.1);
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .chatbot-input {
+            padding: 12px 16px;
+            border-top: 1px solid var(--glass-border);
+            display: flex;
+            gap: 8px;
+        }
+
+        .chatbot-input input {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid var(--glass-border);
+            border-radius: 6px;
+            padding: 8px 12px;
+            color: var(--text-light);
+            font-size: 13px;
+        }
+
+        .chatbot-input input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .chatbot-input button {
+            background: var(--primary);
+            border: none;
+            border-radius: 6px;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            cursor: pointer;
+        }
+
+        /* Visualization Panel */
+        .viz-panel {
+            position: absolute;
+            top: 20px;
+            left: 340px;
+            width: 300px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            padding: 16px;
+            box-shadow: var(--shadow);
+            z-index: 10;
+            transform: translateX(0);
+            transition: transform 0.3s ease;
+        }
+
+        .viz-panel.hidden {
+            transform: translateX(-350px);
+        }
+
+        .viz-chart {
+            width: 100%;
+            height: 200px;
+            margin-top: 12px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 6px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .viz-bar {
+            position: absolute;
+            bottom: 0;
+            background: linear-gradient(to top, var(--primary), var(--secondary));
+            border-radius: 2px 2px 0 0;
+            transition: height 0.5s ease;
+        }
+
+        .viz-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 12px;
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 2px;
+        }
+
+        /* Data Source Toggle */
+        .data-source-toggle {
+            display: flex;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 6px;
+            padding: 4px;
+            margin-bottom: 16px;
+        }
+
+        .data-source-btn {
+            flex: 1;
+            padding: 6px 12px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s ease;
+        }
+
+        .data-source-btn.active {
+            background: rgba(43, 212, 255, 0.2);
+            color: var(--primary);
+        }
+
+        /* WebGL Fallback */
+        .webgl-fallback {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: var(--dark-blue);
+            z-index: 100;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .webgl-fallback.hidden {
+            display: none;
+        }
+
+        .fallback-title {
+            font-size: 24px;
+            margin-bottom: 16px;
+            color: var(--primary);
+        }
+
+        .fallback-text {
+            max-width: 500px;
+            margin-bottom: 24px;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+            }
+
+            .control-panel {
+                width: 100%;
+                height: 40vh;
+                border-right: none;
+                border-bottom: 1px solid var(--glass-border);
+            }
+
+            .float-card, .chatbot-container, .viz-panel {
+                width: calc(100% - 40px);
+                right: 20px;
+                left: 20px;
+            }
+
+            .viz-panel {
+                top: auto;
+                bottom: 480px;
+                left: 20px;
+            }
+        }
+
+        /* Loading */
+        .loading {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--dark-blue);
+            z-index: 100;
+        }
+
+        .loading.hidden {
+            display: none;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(43, 212, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: var(--primary);
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Accessibility */
+        .visually-hidden {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        /* High Contrast Mode */
+        .high-contrast {
+            --primary: #00ffff;
+            --secondary: #ff00ff;
+            --dark-blue: #000000;
+            --navy: #000080;
+            --light-blue: #00ffff;
+            --text-light: #ffffff;
+            --text-muted: #cccccc;
+            --glass-bg: rgba(0, 0, 0, 0.9);
+            --glass-border: rgba(0, 255, 255, 0.5);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Control Panel -->
+        <div class="control-panel">
+            <div class="panel-header">
+                <h1>Indian Ocean Data Globe</h1>
+                <p>Interactive visualization of Indian Ocean float data</p>
+            </div>
+
+            <div class="control-section">
+                <div class="section-title">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="16"></line>
+                        <line x1="8" y1="12" x2="16" y2="12"></line>
+                    </svg>
+                    Data Source
+                </div>
+                <div class="data-source-toggle">
+                    <button class="data-source-btn active" id="showIndianOcean">Indian Ocean</button>
+                    <button class="data-source-btn" id="showGlobal">Global Data</button>
+                </div>
+                <div class="toggle-group">
+                    <button class="toggle-btn active" id="toggleMarkers">Markers</button>
+                    <button class="toggle-btn active" id="toggleParticles">Particles</button>
+                    <button class="toggle-btn" id="toggleLabels">Labels</button>
+                </div>
+                <div class="slider-container">
+                    <div class="slider-label">
+                        <span>Marker Size</span>
+                        <span id="markerSizeValue">1.0</span>
+                    </div>
+                    <input type="range" min="0.5" max="2" step="0.1" value="1" class="slider" id="markerSize">
+                </div>
+                <div class="slider-container">
+                    <div class="slider-label">
+                        <span>Rotation Speed</span>
+                        <span id="rotationSpeedValue">0.5</span>
+                    </div>
+                    <input type="range" min="0" max="1" step="0.1" value="0.5" class="slider" id="rotationSpeed">
+                </div>
+            </div>
+
+            <div class="control-section">
+                <div class="section-title">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                        <circle cx="12" cy="10" r="3"></circle>
+                    </svg>
+                    Float Data
+                </div>
+                <div class="float-list" id="floatList">
+                    <!-- Float items will be populated by JavaScript -->
+                </div>
+                <div class="btn-group">
+                    <button class="btn" id="focusSelected">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <circle cx="12" cy="12" r="3"></circle>
+                        </svg>
+                        Focus Selected
+                    </button>
+                    <button class="btn btn-outline" id="exportData">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        Export
+                    </button>
+                </div>
+            </div>
+
+            <div class="control-section">
+                <div class="section-title">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z"></path>
+                        <path d="M12 8v4l3 3"></path>
+                    </svg>
+                    Settings
+                </div>
+                <div class="toggle-group">
+                    <button class="toggle-btn" id="highContrast">High Contrast</button>
+                    <button class="toggle-btn" id="screenshot">Screenshot</button>
+                    <button class="toggle-btn" id="toggleViz">Show Viz</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3D Canvas -->
+        <div class="canvas-container">
+            <canvas id="globeCanvas"></canvas>
+            
+            <!-- Float Detail Card -->
+            <div class="float-card hidden" id="floatCard">
+                <div class="card-header">
+                    <div class="card-title">Float Details</div>
+                    <button class="close-btn" id="closeCard">&times;</button>
+                </div>
+                <div class="card-row">
+                    <span class="card-label">Float ID:</span>
+                    <span class="card-value" id="cardId">-</span>
+                </div>
+                <div class="card-row">
+                    <span class="card-label">Location:</span>
+                    <span class="card-value" id="cardLocation">-</span>
+                </div>
+                <div class="card-row">
+                    <span class="card-label">Last Cycle:</span>
+                    <span class="card-value" id="cardTime">-</span>
+                </div>
+                <div class="card-row">
+                    <span class="card-label">Status:</span>
+                    <span class="card-value" id="cardStatus">-</span>
+                </div>
+                <div class="card-row">
+                    <span class="card-label">Temperature:</span>
+                    <span class="card-value" id="cardTemp">-</span>
+                </div>
+                <div class="card-row">
+                    <span class="card-label">Salinity:</span>
+                    <span class="card-value" id="cardSalinity">-</span>
+                </div>
+                <button class="btn" id="showProfile" style="margin-top: 16px; width: 100%;">
+                    Show Profile
+                </button>
+            </div>
+
+            <!-- Visualization Panel -->
+            <div class="viz-panel hidden" id="vizPanel">
+                <div class="card-header">
+                    <div class="card-title">Indian Ocean Data Visualization</div>
+                    <button class="close-btn" id="closeViz">&times;</button>
+                </div>
+                <div class="card-row">
+                    <span class="card-label">Parameter:</span>
+                    <select id="vizParameter" style="background: rgba(255,255,255,0.1); color: white; border: 1px solid var(--glass-border); border-radius: 4px; padding: 4px;">
+                        <option value="temperature">Temperature</option>
+                        <option value="salinity">Salinity</option>
+                        <option value="pressure">Pressure</option>
+                        <option value="oxygen">Oxygen</option>
+                        <option value="chlorophyll">Chlorophyll</option>
+                    </select>
+                </div>
+                <div class="viz-chart" id="vizChart">
+                    <!-- Chart bars will be generated by JavaScript -->
+                </div>
+                <div class="viz-legend" id="vizLegend">
+                    <!-- Legend items will be generated by JavaScript -->
+                </div>
+            </div>
+
+            <!-- Chatbot -->
+            <div class="chatbot-container" id="chatbot">
+                <div class="chatbot-header" id="chatbotHeader">
+                    <div class="chatbot-title">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+                        </svg>
+                        Indian Ocean Data Assistant
+                    </div>
+                    <div class="chatbot-controls">
+                        <button id="minimizeChatbot">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M18 15l-6-6-6 6"></path>
+                            </svg>
+                        </button>
+                        <button id="closeChatbot">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="chatbot-messages" id="chatbotMessages">
+                    <div class="message bot">
+                        Hello! I'm your Indian Ocean data assistant. I can help you explore monsoon patterns, ocean currents, and float data from the Indian Ocean region.
+                    </div>
+                    <div class="message system">
+                        Try asking about monsoon data, ocean currents, or specific float information.
+                    </div>
+                </div>
+                <div class="chatbot-input">
+                    <input type="text" id="chatbotInput" placeholder="Ask about Indian Ocean data...">
+                    <button id="sendMessage">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="22" y1="2" x2="11" y2="13"></line>
+                            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- WebGL Fallback -->
+        <div class="webgl-fallback hidden" id="webglFallback">
+            <h2 class="fallback-title">WebGL Not Supported</h2>
+            <p class="fallback-text">
+                Your browser or device doesn't support WebGL, which is required for the 3D visualization.
+                Please try using a modern browser like Chrome, Firefox, or Edge.
+            </p>
+            <button class="btn" id="reloadPage">Reload Page</button>
+        </div>
+
+        <!-- Loading Screen -->
+        <div class="loading" id="loadingScreen">
+            <div class="spinner"></div>
+        </div>
+    </div>
+
+    <script>
+        // Indian Ocean Dataset
+        const indianOceanFloats = [
+            { id: "IND001", lat: -10.2, lon: 65.5, last_cycle: "2023-06-15T10:30:00Z", summary: "Normal", 
+              temperature: 28.5, salinity: 35.2, pressure: 1015, oxygen: 5.8, chlorophyll: 0.32,
+              region: "Central Indian Ocean", mission: "Monsoon Monitoring", profile_url: "/profile/IND001" },
+            { id: "IND002", lat: -5.8, lon: 72.3, last_cycle: "2023-06-14T14:45:00Z", summary: "High Temp", 
+              temperature: 30.1, salinity: 34.8, pressure: 1012, oxygen: 5.5, chlorophyll: 0.45,
+              region: "Arabian Sea", mission: "Current Analysis", profile_url: "/profile/IND002" },
+            { id: "IND003", lat: -15.6, lon: 75.8, last_cycle: "2023-06-15T08:15:00Z", summary: "Normal", 
+              temperature: 26.2, salinity: 35.5, pressure: 1018, oxygen: 6.1, chlorophyll: 0.28,
+              region: "South Indian Ocean", mission: "Climate Research", profile_url: "/profile/IND003" },
+            { id: "IND004", lat: -8.7, lon: 82.5, last_cycle: "2023-06-13T16:20:00Z", summary: "Low Salinity", 
+              temperature: 27.8, salinity: 33.1, pressure: 1022, oxygen: 5.2, chlorophyll: 0.38,
+              region: "Bay of Bengal", mission: "Freshwater Input Study", profile_url: "/profile/IND004" },
+            { id: "IND005", lat: -12.9, lon: 68.4, last_cycle: "2023-06-15T12:10:00Z", summary: "Normal", 
+              temperature: 25.3, salinity: 35.0, pressure: 1016, oxygen: 5.9, chlorophyll: 0.25,
+              region: "Central Indian Ocean", mission: "Monsoon Monitoring", profile_url: "/profile/IND005" },
+            { id: "IND006", lat: -3.8, lon: 78.4, last_cycle: "2023-06-14T09:30:00Z", summary: "High Pressure", 
+              temperature: 29.5, salinity: 34.9, pressure: 1030, oxygen: 5.4, chlorophyll: 0.52,
+              region: "Arabian Sea", mission: "Cyclone Research", profile_url: "/profile/IND006" },
+            { id: "IND007", lat: -18.3, lon: 71.2, last_cycle: "2023-06-15T07:45:00Z", summary: "Normal", 
+              temperature: 24.8, salinity: 35.3, pressure: 1019, oxygen: 6.0, chlorophyll: 0.21,
+              region: "South Indian Ocean", mission: "Climate Research", profile_url: "/profile/IND007" },
+            { id: "IND008", lat: -6.1, lon: 88.1, last_cycle: "2023-06-12T18:05:00Z", summary: "Maintenance", 
+              temperature: 26.2, salinity: 34.5, pressure: 1025, oxygen: 5.1, chlorophyll: 0.41,
+              region: "Bay of Bengal", mission: "Ecosystem Monitoring", profile_url: "/profile/IND008" },
+            { id: "IND009", lat: -20.5, lon: 85.7, last_cycle: "2023-06-14T11:20:00Z", summary: "Normal", 
+              temperature: 23.5, salinity: 35.1, pressure: 1021, oxygen: 6.2, chlorophyll: 0.18,
+              region: "South Indian Ocean", mission: "Deep Water Research", profile_url: "/profile/IND009" },
+            { id: "IND010", lat: -2.3, lon: 65.9, last_cycle: "2023-06-13T13:45:00Z", summary: "High Chlorophyll", 
+              temperature: 29.8, salinity: 34.7, pressure: 1014, oxygen: 5.3, chlorophyll: 0.68,
+              region: "Arabian Sea", mission: "Phytoplankton Study", profile_url: "/profile/IND010" },
+            { id: "IND011", lat: -14.7, lon: 82.1, last_cycle: "2023-06-15T09:30:00Z", summary: "Normal", 
+              temperature: 25.9, salinity: 35.4, pressure: 1017, oxygen: 5.7, chlorophyll: 0.29,
+              region: "Central Indian Ocean", mission: "Current Mapping", profile_url: "/profile/IND011" },
+            { id: "IND012", lat: -7.5, lon: 75.3, last_cycle: "2023-06-14T15:20:00Z", summary: "Low Oxygen", 
+              temperature: 28.2, salinity: 34.6, pressure: 1023, oxygen: 4.2, chlorophyll: 0.35,
+              region: "Arabian Sea", mission: "Oxygen Minimum Zone", profile_url: "/profile/IND012" }
+        ];
+
+        // Global dataset for comparison
+        const globalFloats = [
+            { id: "GL001", lat: 34.5, lon: -120.5, last_cycle: "2023-06-15T10:30:00Z", summary: "Normal", 
+              temperature: 18.5, salinity: 34.2, pressure: 1020, oxygen: 6.8, chlorophyll: 0.15,
+              region: "Pacific Ocean", mission: "General Monitoring", profile_url: "/profile/GL001" },
+            { id: "GL002", lat: 36.2, lon: -122.8, last_cycle: "2023-06-14T14:45:00Z", summary: "High Temp", 
+              temperature: 22.1, salinity: 33.8, pressure: 1015, oxygen: 6.5, chlorophyll: 0.22,
+              region: "Pacific Ocean", mission: "El Niño Study", profile_url: "/profile/GL002" },
+            { id: "IND001", lat: -10.2, lon: 65.5, last_cycle: "2023-06-15T10:30:00Z", summary: "Normal", 
+              temperature: 28.5, salinity: 35.2, pressure: 1015, oxygen: 5.8, chlorophyll: 0.32,
+              region: "Indian Ocean", mission: "Monsoon Monitoring", profile_url: "/profile/IND001" },
+            { id: "ATL001", lat: 45.6, lon: -45.3, last_cycle: "2023-06-13T16:20:00Z", summary: "Normal", 
+              temperature: 12.8, salinity: 35.1, pressure: 1022, oxygen: 7.2, chlorophyll: 0.08,
+              region: "Atlantic Ocean", mission: "Gulf Stream", profile_url: "/profile/ATL001" }
+        ];
+
+        // Chatbot responses with Indian Ocean focus
+        const chatbotResponses = {
+            "hello": "Hello! I'm your Indian Ocean data assistant. I can help you explore monsoon patterns, ocean currents, and float data from the Indian Ocean region.",
+            "help": "I can help you with:\n- Indian Ocean monsoon data and patterns\n- Ocean currents in the Indian Ocean\n- Float data from specific regions\n- Temperature and salinity variations\n- Monsoon forecasting information\n\nTry asking me about monsoon data or specific float information!",
+            "monsoon": "The Indian Ocean monsoon is a seasonal reversing wind pattern. The Southwest Monsoon (June-September) brings heavy rainfall to India, while the Northeast Monsoon (December-February) is drier. Our floats monitor ocean conditions that influence monsoon patterns.",
+            "current": "The Indian Ocean has several major currents:\n- Agulhas Current (west boundary current)\n- Somali Current (seasonal reversal)\n- South Equatorial Current\n- Leeuwin Current (east Australia)\nThese currents affect regional climate and marine ecosystems.",
+            "temperature": "Indian Ocean temperatures range from 22°C in southern regions to 30°C in equatorial areas. The Arabian Sea often shows the highest temperatures, especially during pre-monsoon months.",
+            "salinity": "Indian Ocean salinity varies significantly:\n- Arabian Sea: 36-37 PSU (high evaporation)\n- Bay of Bengal: 32-34 PSU (freshwater input)\n- Southern Ocean: 34-35 PSU\nThese variations affect ocean density and circulation.",
+            "chlorophyll": "Chlorophyll concentrations indicate phytoplankton abundance. Higher levels are found in:\n- Arabian Sea during monsoon upwelling\n- Coastal regions with nutrient input\n- Areas with equatorial upwelling",
+            "float": `There are ${indianOceanFloats.length} active floats in the Indian Ocean monitoring various parameters. They are deployed in:
+- Arabian Sea (monsoon monitoring)
+- Bay of Bengal (freshwater studies)
+- Central Indian Ocean (current mapping)
+- Southern Indian Ocean (climate research)`,
+            "default": "I'm not sure I understand. Try asking about Indian Ocean monsoon data, ocean currents, or specific float information."
+        };
+
+        // Main application
+        class OceanDataGlobe {
+            constructor() {
+                this.scene = null;
+                this.camera = null;
+                this.renderer = null;
+                this.controls = null;
+                this.composer = null;
+                
+                this.globe = null;
+                this.atmosphere = null;
+                this.markers = [];
+                this.particles = null;
+                
+                this.floatData = [];
+                this.selectedFloat = null;
+                this.currentDataset = 'indian';
+                
+                this.autoRotate = true;
+                this.rotationSpeed = 0.5;
+                this.markerSize = 1.0;
+                this.showMarkers = true;
+                this.showParticles = true;
+                this.showLabels = false;
+                
+                this.chatbotOpen = true;
+                this.vizPanelOpen = false;
+                
+                this.init();
+            }
+            
+            init() {
+                // Check for WebGL support
+                if (!this.checkWebGL()) {
+                    document.getElementById('webglFallback').classList.remove('hidden');
+                    document.getElementById('reloadPage').addEventListener('click', () => {
+                        window.location.reload();
+                    });
+                    return;
+                }
+                
+                // Initialize Three.js scene
+                this.setupScene();
+                
+                // Load Indian Ocean data by default
+                this.loadIndianOceanData();
+                
+                // Set up event listeners
+                this.setupEventListeners();
+                
+                // Initialize chatbot
+                this.setupChatbot();
+                
+                // Initialize visualization
+                this.setupVisualization();
+                
+                // Start animation loop
+                this.animate();
+                
+                // Hide loading screen
+                setTimeout(() => {
+                    document.getElementById('loadingScreen').classList.add('hidden');
+                }, 1000);
+            }
+            
+            checkWebGL() {
+                try {
+                    const canvas = document.createElement('canvas');
+                    return !!(window.WebGLRenderingContext && 
+                        (canvas.getContext('webgl') || canvas.getContext('experimental-webgl')));
+                } catch(e) {
+                    return false;
+                }
+            }
+            
+            setupScene() {
+                // Scene
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x0a1128);
+                
+                // Camera
+                this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+                this.camera.position.z = 300;
+                
+                // Renderer
+                this.renderer = new THREE.WebGLRenderer({ 
+                    canvas: document.getElementById('globeCanvas'),
+                    antialias: true,
+                    alpha: true
+                });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                
+                // Controls
+                this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
+                this.controls.enableDamping = true;
+                this.controls.dampingFactor = 0.05;
+                this.controls.minDistance = 150;
+                this.controls.maxDistance = 500;
+                this.controls.autoRotate = this.autoRotate;
+                this.controls.autoRotateSpeed = this.rotationSpeed;
+                
+                // Lighting
+                const ambientLight = new THREE.AmbientLight(0x333333);
+                this.scene.add(ambientLight);
+                
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+                directionalLight.position.set(5, 3, 5);
+                this.scene.add(directionalLight);
+                
+                // Create globe
+                this.createGlobe();
+                
+                // Create particles
+                this.createParticles();
+                
+                // Handle window resize
+                window.addEventListener('resize', this.onWindowResize.bind(this));
+            }
+            
+            createGlobe() {
+                const globeRadius = 100;
+                
+                // Earth texture (placeholder - in a real app, use a high-res texture)
+                const textureLoader = new THREE.TextureLoader();
+                const earthTexture = textureLoader.load('https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg');
+                const earthBumpMap = textureLoader.load('https://threejs.org/examples/textures/planets/earth_normal_2048.jpg');
+                const earthSpecularMap = textureLoader.load('https://threejs.org/examples/textures/planets/earth_specular_2048.jpg');
+                
+                // Globe geometry
+                const globeGeometry = new THREE.SphereGeometry(globeRadius, 64, 64);
+                
+                // Globe material
+                const globeMaterial = new THREE.MeshPhongMaterial({
+                    map: earthTexture,
+                    bumpMap: earthBumpMap,
+                    bumpScale: 0.05,
+                    specularMap: earthSpecularMap,
+                    specular: new THREE.Color(0x333333),
+                    shininess: 5
+                });
+                
+                // Create globe mesh
+                this.globe = new THREE.Mesh(globeGeometry, globeMaterial);
+                this.scene.add(this.globe);
+                
+                // Atmosphere
+                const atmosphereGeometry = new THREE.SphereGeometry(globeRadius * 1.02, 64, 64);
+                const atmosphereMaterial = new THREE.MeshPhongMaterial({
+                    color: 0x2bd4ff,
+                    transparent: true,
+                    opacity: 0.1,
+                    side: THREE.BackSide
+                });
+                
+                this.atmosphere = new THREE.Mesh(atmosphereGeometry, atmosphereMaterial);
+                this.scene.add(this.atmosphere);
+            }
+            
+            createParticles() {
+                const particleCount = 2000;
+                const particles = new THREE.BufferGeometry();
+                const positions = new Float32Array(particleCount * 3);
+                
+                for (let i = 0; i < particleCount * 3; i += 3) {
+                    // Random position in a sphere
+                    const radius = 300 + Math.random() * 200;
+                    const theta = Math.random() * Math.PI * 2;
+                    const phi = Math.acos((Math.random() * 2) - 1);
+                    
+                    positions[i] = radius * Math.sin(phi) * Math.cos(theta);
+                    positions[i + 1] = radius * Math.sin(phi) * Math.sin(theta);
+                    positions[i + 2] = radius * Math.cos(phi);
+                }
+                
+                particles.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                
+                const particleMaterial = new THREE.PointsMaterial({
+                    color: 0xffffff,
+                    size: 1,
+                    transparent: true,
+                    opacity: 0.6
+                });
+                
+                this.particles = new THREE.Points(particles, particleMaterial);
+                this.scene.add(this.particles);
+            }
+            
+            createMarker(float) {
+                const markerRadius = 2 * this.markerSize;
+                
+                // Convert lat/lon to 3D position
+                const latRad = float.lat * Math.PI / 180;
+                const lonRad = -float.lon * Math.PI / 180;
+                const radius = 102; // Slightly above Earth surface
+                
+                const x = radius * Math.cos(latRad) * Math.cos(lonRad);
+                const y = radius * Math.sin(latRad);
+                const z = radius * Math.cos(latRad) * Math.sin(lonRad);
+                
+                // Marker geometry
+                const markerGeometry = new THREE.SphereGeometry(markerRadius, 16, 16);
+                
+                // Marker material - color based on region
+                let markerColor = 0x2bd4ff; // Default blue
+                if (float.region.includes("Arabian Sea")) markerColor = 0xff6b6b; // Red
+                if (float.region.includes("Bay of Bengal")) markerColor = 0x4ecdc4; // Teal
+                if (float.region.includes("South Indian")) markerColor = 0x45b7d1; // Light blue
+                
+                const markerMaterial = new THREE.MeshPhongMaterial({
+                    color: markerColor,
+                    emissive: 0x0a245a,
+                    emissiveIntensity: 0.5,
+                    shininess: 30
+                });
+                
+                // Create marker
+                const marker = new THREE.Mesh(markerGeometry, markerMaterial);
+                marker.position.set(x, y, z);
+                marker.userData = { float: float };
+                
+                // Add glow effect
+                const glowGeometry = new THREE.SphereGeometry(markerRadius * 1.5, 16, 16);
+                const glowMaterial = new THREE.MeshBasicMaterial({
+                    color: markerColor,
+                    transparent: true,
+                    opacity: 0.3
+                });
+                
+                const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+                marker.add(glow);
+                
+                this.scene.add(marker);
+                this.markers.push(marker);
+                
+                return marker;
+            }
+            
+            loadIndianOceanData() {
+                this.currentDataset = 'indian';
+                this.floatData = indianOceanFloats;
+                this.clearMarkers();
+                
+                // Create markers for each float
+                this.floatData.forEach(float => {
+                    this.createMarker(float);
+                });
+                
+                // Populate float list in UI
+                this.updateFloatList();
+                
+                // Update visualization if open
+                if (this.vizPanelOpen) {
+                    this.updateVisualization();
+                }
+            }
+            
+            loadGlobalData() {
+                this.currentDataset = 'global';
+                this.floatData = globalFloats;
+                this.clearMarkers();
+                
+                // Create markers for each float
+                this.floatData.forEach(float => {
+                    this.createMarker(float);
+                });
+                
+                // Populate float list in UI
+                this.updateFloatList();
+                
+                // Update visualization if open
+                if (this.vizPanelOpen) {
+                    this.updateVisualization();
+                }
+            }
+            
+            clearMarkers() {
+                // Remove all existing markers from scene
+                this.markers.forEach(marker => {
+                    this.scene.remove(marker);
+                });
+                this.markers = [];
+            }
+            
+            updateFloatList() {
+                const floatList = document.getElementById('floatList');
+                floatList.innerHTML = '';
+                
+                this.floatData.forEach(float => {
+                    const floatItem = document.createElement('div');
+                    floatItem.className = 'float-item';
+                    floatItem.innerHTML = `
+                        <div class="float-id">${float.id}</div>
+                        <div class="float-location">${float.lat.toFixed(2)}°, ${float.lon.toFixed(2)}°</div>
+                        <div class="float-time">${float.region}</div>
+                    `;
+                    
+                    floatItem.addEventListener('click', () => {
+                        this.selectFloat(float);
+                    });
+                    
+                    floatList.appendChild(floatItem);
+                });
+            }
+            
+            selectFloat(float) {
+                this.selectedFloat = float;
+                
+                // Update UI
+                document.querySelectorAll('.float-item').forEach(item => {
+                    item.classList.remove('active');
+                });
+                
+                // Find and highlight the selected float in the list
+                const floatItems = document.querySelectorAll('.float-item');
+                for (let i = 0; i < floatItems.length; i++) {
+                    if (floatItems[i].querySelector('.float-id').textContent === float.id) {
+                        floatItems[i].classList.add('active');
+                        break;
+                    }
+                }
+                
+                // Highlight the marker
+                this.markers.forEach(marker => {
+                    if (marker.userData.float.id === float.id) {
+                        marker.material.emissive.set(0x4444ff);
+                        marker.scale.set(1.5, 1.5, 1.5);
+                    } else {
+                        marker.material.emissive.set(0x0a245a);
+                        marker.scale.set(1, 1, 1);
+                    }
+                });
+                
+                // Show float card
+                this.showFloatCard(float);
+                
+                // Update visualization
+                this.updateVisualization();
+            }
+            
+            showFloatCard(float) {
+                const card = document.getElementById('floatCard');
+                document.getElementById('cardId').textContent = float.id;
+                document.getElementById('cardLocation').textContent = `${float.lat.toFixed(2)}°, ${float.lon.toFixed(2)}°`;
+                document.getElementById('cardTime').textContent = new Date(float.last_cycle).toLocaleString();
+                document.getElementById('cardStatus').textContent = float.summary;
+                document.getElementById('cardTemp').textContent = `${float.temperature}°C`;
+                document.getElementById('cardSalinity').textContent = `${float.salinity} PSU`;
+                
+                card.classList.remove('hidden');
+                
+                // Set up profile button
+                document.getElementById('showProfile').onclick = () => {
+                    // In a real app, this would navigate to the profile page
+                    alert(`Navigating to profile: ${float.profile_url}\nRegion: ${float.region}\nMission: ${float.mission}`);
+                };
+            }
+            
+            focusOnFloat(float) {
+                if (!float) return;
+                
+                // Convert lat/lon to 3D position
+                const latRad = float.lat * Math.PI / 180;
+                const lonRad = -float.lon * Math.PI / 180;
+                const radius = 150; // Camera distance
+                
+                const targetX = radius * Math.cos(latRad) * Math.cos(lonRad);
+                const targetY = radius * Math.sin(latRad);
+                const targetZ = radius * Math.cos(latRad) * Math.sin(lonRad);
+                
+                // Smooth camera transition to the float
+                this.controls.autoRotate = false;
+                
+                // Simple easing for demo - in a real app, use a tweening library
+                const startPosition = this.camera.position.clone();
+                const endPosition = new THREE.Vector3(targetX, targetY, targetZ);
+                const duration = 1000; // ms
+                const startTime = Date.now();
+                
+                const animateCamera = () => {
+                    const elapsed = Date.now() - startTime;
+                    const progress = Math.min(elapsed / duration, 1);
+                    
+                    // Easing function
+                    const easeProgress = 1 - Math.pow(1 - progress, 3);
+                    
+                    this.camera.position.lerpVectors(startPosition, endPosition, easeProgress);
+                    this.controls.update();
+                    
+                    if (progress < 1) {
+                        requestAnimationFrame(animateCamera);
+                    } else {
+                        // Re-enable auto-rotation after a delay
+                        setTimeout(() => {
+                            this.controls.autoRotate = this.autoRotate;
+                        }, 3000);
+                    }
+                };
+                
+                animateCamera();
+            }
+            
+            setupChatbot() {
+                const chatbot = document.getElementById('chatbot');
+                const chatbotHeader = document.getElementById('chatbotHeader');
+                const chatbotMessages = document.getElementById('chatbotMessages');
+                const chatbotInput = document.getElementById('chatbotInput');
+                const sendButton = document.getElementById('sendMessage');
+                const minimizeButton = document.getElementById('minimizeChatbot');
+                const closeButton = document.getElementById('closeChatbot');
+                
+                // Toggle chatbot minimized state
+                minimizeButton.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    chatbot.classList.toggle('collapsed');
+                });
+                
+                // Close chatbot
+                closeButton.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this.chatbotOpen = false;
+                    chatbot.style.display = 'none';
+                });
+                
+                // Send message function
+                const sendMessage = () => {
+                    const message = chatbotInput.value.trim();
+                    if (message) {
+                        // Add user message
+                        this.addChatMessage(message, 'user');
+                        chatbotInput.value = '';
+                        
+                        // Simulate bot response
+                        setTimeout(() => {
+                            const response = this.getBotResponse(message);
+                            this.addChatMessage(response, 'bot');
+                        }, 1000);
+                    }
+                };
+                
+                // Send message on button click
+                sendButton.addEventListener('click', sendMessage);
+                
+                // Send message on Enter key
+                chatbotInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') {
+                        sendMessage();
+                    }
+                });
+                
+                // Expand chatbot when header is clicked (if collapsed)
+                chatbotHeader.addEventListener('click', () => {
+                    if (chatbot.classList.contains('collapsed')) {
+                        chatbot.classList.remove('collapsed');
+                    }
+                });
+            }
+            
+            addChatMessage(text, sender) {
+                const messagesContainer = document.getElementById('chatbotMessages');
+                const messageElement = document.createElement('div');
+                messageElement.className = `message ${sender}`;
+                
+                // Handle line breaks in response text
+                if (sender === 'bot') {
+                    messageElement.innerHTML = text.replace(/\n/g, '<br>');
+                } else {
+                    messageElement.textContent = text;
+                }
+                
+                messagesContainer.appendChild(messageElement);
+                messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            }
+            
+            getBotResponse(message) {
+                const lowerMessage = message.toLowerCase();
+                
+                // Check for keywords in the message
+                for (const [keyword, response] of Object.entries(chatbotResponses)) {
+                    if (lowerMessage.includes(keyword)) {
+                        return response;
+                    }
+                }
+                
+                return chatbotResponses.default;
+            }
+            
+            setupVisualization() {
+                const toggleVizButton = document.getElementById('toggleViz');
+                const closeVizButton = document.getElementById('closeViz');
+                const vizParameter = document.getElementById('vizParameter');
+                
+                // Toggle visualization panel
+                toggleVizButton.addEventListener('click', () => {
+                    this.vizPanelOpen = !this.vizPanelOpen;
+                    const vizPanel = document.getElementById('vizPanel');
+                    
+                    if (this.vizPanelOpen) {
+                        vizPanel.classList.remove('hidden');
+                        this.updateVisualization();
+                    } else {
+                        vizPanel.classList.add('hidden');
+                    }
+                });
+                
+                // Close visualization panel
+                closeVizButton.addEventListener('click', () => {
+                    this.vizPanelOpen = false;
+                    document.getElementById('vizPanel').classList.add('hidden');
+                });
+                
+                // Update visualization when parameter changes
+                vizParameter.addEventListener('change', () => {
+                    this.updateVisualization();
+                });
+            }
+            
+            updateVisualization() {
+                if (!this.vizPanelOpen) return;
+                
+                const parameter = document.getElementById('vizParameter').value;
+                const chart = document.getElementById('vizChart');
+                const legend = document.getElementById('vizLegend');
+                
+                // Clear previous chart
+                chart.innerHTML = '';
+                legend.innerHTML = '';
+                
+                // Create bars for each float
+                this.floatData.forEach((float, index) => {
+                    const value = float[parameter];
+                    let maxValue, height;
+                    
+                    // Set appropriate max values for each parameter
+                    if (parameter === 'temperature') {
+                        maxValue = this.currentDataset === 'indian' ? 32 : 25;
+                    } else if (parameter === 'salinity') {
+                        maxValue = this.currentDataset === 'indian' ? 37 : 36;
+                    } else if (parameter === 'pressure') {
+                        maxValue = 1035;
+                    } else if (parameter === 'oxygen') {
+                        maxValue = this.currentDataset === 'indian' ? 7 : 8;
+                    } else if (parameter === 'chlorophyll') {
+                        maxValue = this.currentDataset === 'indian' ? 0.7 : 0.3;
+                    }
+                    
+                    height = (value / maxValue) * 180; // 180px max height
+                    
+                    const bar = document.createElement('div');
+                    bar.className = 'viz-bar';
+                    bar.style.width = '20px';
+                    bar.style.height = `${height}px`;
+                    bar.style.left = `${index * 25 + 10}px`;
+                    bar.title = `${float.id}: ${value}${parameter === 'temperature' ? '°C' : parameter === 'salinity' ? ' PSU' : parameter === 'chlorophyll' ? ' mg/m³' : ''}`;
+                    
+                    // Color based on value and parameter
+                    if (parameter === 'temperature') {
+                        // Warmer = more red, cooler = more blue
+                        const tempRatio = this.currentDataset === 'indian' ? 
+                            (value - 22) / (32 - 22) : // Indian Ocean range
+                            (value - 10) / (25 - 10);  // Global range
+                        const r = Math.min(255, Math.floor(100 + tempRatio * 155));
+                        const b = Math.min(255, Math.floor(155 + (1 - tempRatio) * 100));
+                        bar.style.background = `rgb(${r}, 100, ${b})`;
+                    } else if (parameter === 'salinity') {
+                        // Higher salinity = more blue
+                        const salinityRatio = this.currentDataset === 'indian' ?
+                            (value - 32) / (37 - 32) : // Indian Ocean range
+                            (value - 33) / (36 - 33);  // Global range
+                        const b = Math.min(255, Math.floor(100 + salinityRatio * 155));
+                        bar.style.background = `rgb(100, 150, ${b})`;
+                    } else if (parameter === 'chlorophyll') {
+                        // Higher chlorophyll = more green
+                        const chloroRatio = value / (this.currentDataset === 'indian' ? 0.7 : 0.3);
+                        const g = Math.min(255, Math.floor(100 + chloroRatio * 155));
+                        bar.style.background = `rgb(100, ${g}, 100)`;
+                    } else {
+                        // Default gradient
+                        bar.style.background = `linear-gradient(to top, var(--primary), var(--secondary))`;
+                    }
+                    
+                    chart.appendChild(bar);
+                    
+                    // Add legend item
+                    const legendItem = document.createElement('div');
+                    legendItem.className = 'legend-item';
+                    
+                    const colorBox = document.createElement('div');
+                    colorBox.className = 'legend-color';
+                    colorBox.style.background = bar.style.background;
+                    
+                    const label = document.createElement('span');
+                    label.textContent = float.id;
+                    
+                    legendItem.appendChild(colorBox);
+                    legendItem.appendChild(label);
+                    legend.appendChild(legendItem);
+                });
+            }
+            
+            setupEventListeners() {
+                // Data source toggle
+                document.getElementById('showIndianOcean').addEventListener('click', () => {
+                    document.getElementById('showIndianOcean').classList.add('active');
+                    document.getElementById('showGlobal').classList.remove('active');
+                    this.loadIndianOceanData();
+                });
+                
+                document.getElementById('showGlobal').addEventListener('click', () => {
+                    document.getElementById('showGlobal').classList.add('active');
+                    document.getElementById('showIndianOcean').classList.remove('active');
+                    this.loadGlobalData();
+                });
+                
+                // Toggle buttons
+                document.getElementById('toggleMarkers').addEventListener('click', (e) => {
+                    this.showMarkers = !this.showMarkers;
+                    e.target.classList.toggle('active', this.showMarkers);
+                    
+                    this.markers.forEach(marker => {
+                        marker.visible = this.showMarkers;
+                    });
+                });
+                
+                document.getElementById('toggleParticles').addEventListener('click', (e) => {
+                    this.showParticles = !this.showParticles;
+                    e.target.classList.toggle('active', this.showParticles);
+                    this.particles.visible = this.showParticles;
+                });
+                
+                document.getElementById('toggleLabels').addEventListener('click', (e) => {
+                    this.showLabels = !this.showLabels;
+                    e.target.classList.toggle('active', this.showLabels);
+                    // In a real app, this would toggle label visibility
+                });
+                
+                // Sliders
+                document.getElementById('markerSize').addEventListener('input', (e) => {
+                    this.markerSize = parseFloat(e.target.value);
+                    document.getElementById('markerSizeValue').textContent = this.markerSize.toFixed(1);
+                    
+                    // Update marker sizes
+                    this.markers.forEach(marker => {
+                        marker.scale.set(this.markerSize, this.markerSize, this.markerSize);
+                    });
+                });
+                
+                document.getElementById('rotationSpeed').addEventListener('input', (e) => {
+                    this.rotationSpeed = parseFloat(e.target.value);
+                    document.getElementById('rotationSpeedValue').textContent = this.rotationSpeed.toFixed(1);
+                    this.controls.autoRotateSpeed = this.rotationSpeed;
+                });
+                
+                // Action buttons
+                document.getElementById('focusSelected').addEventListener('click', () => {
+                    if (this.selectedFloat) {
+                        this.focusOnFloat(this.selectedFloat);
+                    } else {
+                        alert('Please select a float first');
+                    }
+                });
+                
+                document.getElementById('exportData').addEventListener('click', () => {
+                    this.exportData();
+                });
+                
+                document.getElementById('closeCard').addEventListener('click', () => {
+                    document.getElementById('floatCard').classList.add('hidden');
+                });
+                
+                document.getElementById('highContrast').addEventListener('click', () => {
+                    document.body.classList.toggle('high-contrast');
+                });
+                
+                document.getElementById('screenshot').addEventListener('click', () => {
+                    this.takeScreenshot();
+                });
+                
+                // Marker interaction
+                this.renderer.domElement.addEventListener('click', (event) => {
+                    // Raycasting for marker selection
+                    const mouse = new THREE.Vector2();
+                    const rect = this.renderer.domElement.getBoundingClientRect();
+                    
+                    mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+                    mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+                    
+                    const raycaster = new THREE.Raycaster();
+                    raycaster.setFromCamera(mouse, this.camera);
+                    
+                    const intersects = raycaster.intersectObjects(this.markers);
+                    
+                    if (intersects.length > 0) {
+                        const marker = intersects[0].object;
+                        this.selectFloat(marker.userData.float);
+                    }
+                });
+                
+                // Keyboard controls
+                document.addEventListener('keydown', (event) => {
+                    if (event.key === 'Escape') {
+                        document.getElementById('floatCard').classList.add('hidden');
+                        document.getElementById('vizPanel').classList.add('hidden');
+                        this.vizPanelOpen = false;
+                    }
+                    
+                    if (event.key === 'f' && this.selectedFloat) {
+                        this.focusOnFloat(this.selectedFloat);
+                    }
+                    
+                    if (event.key === 'c' && !this.chatbotOpen) {
+                        this.chatbotOpen = true;
+                        document.getElementById('chatbot').style.display = 'flex';
+                    }
+                });
+            }
+            
+            exportData() {
+                // In a real app, this would export the data in various formats
+                const dataStr = JSON.stringify(this.floatData, null, 2);
+                const dataBlob = new Blob([dataStr], {type: 'application/json'});
+                
+                const url = URL.createObjectURL(dataBlob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `indian_ocean_floats_${new Date().toISOString().split('T')[0]}.json`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+            }
+            
+            takeScreenshot() {
+                this.renderer.render(this.scene, this.camera);
+                const dataURL = this.renderer.domElement.toDataURL('image/png');
+                
+                const link = document.createElement('a');
+                link.href = dataURL;
+                link.download = 'indian_ocean_globe_screenshot.png';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+            
+            onWindowResize() {
+                this.camera.aspect = window.innerWidth / window.innerHeight;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+            
+            animate() {
+                requestAnimationFrame(this.animate.bind(this));
+                
+                // Auto-rotate globe
+                if (this.autoRotate && this.controls.autoRotate) {
+                    this.globe.rotation.y += 0.0005 * this.rotationSpeed;
+                }
+                
+                // Update controls
+                this.controls.update();
+                
+                // Render scene
+                this.renderer.render(this.scene, this.camera);
+            }
+        }
+
+        // Initialize the application when the page loads
+        window.addEventListener('DOMContentLoaded', () => {
+            new OceanDataGlobe();
+        });
+    </script>
+</body>
+</html>
